@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>US Report Assistant: handwritten notes</title><link rel="stylesheet" href="/static/app.css"></head><body>
+<header><h1>US Report Assistant</h1><span class="sub">Local only · you review and approve every value · nothing leaves this machine</span>
+<span class="sub" id="build" title="Software build date">build __BUILD__</span><nav><a href="/">Report</a><a class="on" href="/notes">Notes</a><a href="/dev" id="devlink" hidden>Developer</a></nav></header>
+<main>
+<section class="card"><h2>1. Choose the handwritten worksheet</h2>
+ <div class="drop" id="drop">Drop a photo of the worksheet here, paste it (Ctrl/Cmd+V), or
+  <label class="btn" style="margin-left:6px">choose a file<input type="file" id="file" accept="image/*" hidden></label>
+  <div class="msg" style="margin-top:6px">A straight, well-lit photo of the whole sheet works best. The photo stays in this computer's memory and is not saved.</div></div>
+ <div style="margin:10px 0"><span id="status"></span></div>
+ <div class="pos" id="pos" hidden><img id="img" alt="Worksheet"><div id="boxes"></div></div></section>
+<section class="card"><h2>2. Review</h2>
+ <div class="banner">Handwriting is read far less reliably than screen text. Every value below is a <b>suggestion</b>: compare it with the crop of your handwriting beside it. Checkmarks, circled options and words are not read yet; fill them in by hand.</div>
+ <div id="summary" class="msg" style="margin-bottom:8px">Nothing loaded yet.</div>
+ <table id="grid"><thead><tr><th></th><th>Epic field</th><th>Value</th><th>Handwriting</th><th>Check</th></tr></thead><tbody></tbody></table>
+ <h3 class="grp">Other findings (shown for your records, not typed into Epic in this version)</h3>
+ <table id="gridx"><tbody></tbody></table>
+ <h3 class="grp">Anatomy checklist (Seen column; entered by hand for now, not typed into Epic)</h3>
+ <table id="gridan"><tbody></tbody></table>
+ <div class="bar" style="margin-top:12px"><button class="primary big" id="ok" onclick="transcribe()" disabled>3. Transcribe to Epic</button>
+  <button id="abort" onclick="abortT()" hidden>Stop</button></div>
+ <div id="tstat" class="msg" style="font-size:14px"></div>
+ <div class="msg" style="margin-top:6px">After you click, click the first field in the Epic template. The values are typed in; you review them in Epic before signing.</div>
+ <pre id="plan" hidden></pre></section>
+</main>
+<script>window.APP_SOURCE = 'notes';</script>
+<script src="/static/ui.js"></script>
+<script src="/static/notes.js"></script>
+<script>call('/api/system').then(s => { if (s.dev_ui) $('devlink').hidden = false }).catch(() => {});</script></body></html>

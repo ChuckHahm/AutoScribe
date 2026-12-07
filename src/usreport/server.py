@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 import pytesseract
 from PIL import Image
 
-from . import capture, crosscheck, epic, failures, logs, version
+from . import capture, crosscheck, epic, failures, logs, notes, version
 from .extract import compare, extract
 from .schema import SLOTS
 from .synth import make_sample
@@ -143,6 +143,35 @@ def sim():
     return (HERE / "templates" / "sim.html").read_text(encoding="utf-8")
 
 
+@app.get("/notes", response_class=HTMLResponse)
+def notes_page():
+    """Handwritten sonographer notes: pick a photo, review the suggested values, approve, type into Epic."""
+    return (HERE / "templates" / "notes.html").read_text(encoding="utf-8").replace("__BUILD__", BUILD)
+
+
+@app.post("/api/notes/extract")
+async def notes_extract(file: UploadFile = File(...)):
+    """Read a photo of the handwritten worksheet. The upright display image is kept in memory only."""
+    try:
+        img = Image.open(io.BytesIO(await file.read()))
+        img.load()
+    except Exception:
+        log.warning("notes upload rejected: not a readable image")
+        raise HTTPException(400, "not a readable image")
+    t0 = time.time()
+    try:
+        r = notes.read_sheet(img)
+    except notes.NotesError as e:
+        log.warning("notes: %s", str(e)[:80])
+        raise HTTPException(422, str(e))
+    sid = _remember(r.pop("display"))
+    flagged = sorted(set(r["issues"]) | set(r["low_conf"]))
+    log.info("notes read %dx%d: %d/%d epic fields read, %d/%d printed labels found, skew %s deg, form removal %s, flagged %s (%d ms)", img.width, img.height,
+             sum(v is not None for v in r["values"].values()), len(SLOTS), r["labels_found"], r["labels_total"], r["skew"], r["form_removal"],
+             ",".join(flagged) or "none", (time.time() - t0) * 1000)
+    return dict(id=sid, slots=[s.__dict__ for s in SLOTS], **r)
+
+
 @app.get("/api/sim_image")
 def sim_image(unit: str = "mm", seed: int | None = None):
     """A clean synthetic GE measurement page (what a screenshot would show), as PNG. Not stored."""
@@ -175,6 +204,7 @@ def metrics():
     f = DATA / "metrics.jsonl"
     rows = [json.loads(l) for l in f.read_text(encoding="utf-8").splitlines() if l.strip()] if f.exists() else []
     by_slot: dict = {}
+    rows = [r for r in rows if not r.get("src")]  # screen-capture reports only; handwritten-notes rows are tagged src
     for r in rows:
         for k in r["corrected"]:
             by_slot[k] = by_slot.get(k, 0) + 1
@@ -252,7 +282,7 @@ def benchmark(n: int = 20, photo: bool = True, unit: str = "mm", severity: float
                 wrong_and_silent=missed_wrong, per_slot={k: round(v / n, 2) for k, v in hits.items()})
 
 
-def _approve(values, original, sid=None):
+def _approve(values, original, sid=None, source=None):
     """Record an approval: latest plan for the helper, plus PHI-free correction metrics."""
     plan = epic.build_plan(values)
     LATEST_PLAN.clear()
@@ -260,7 +290,7 @@ def _approve(values, original, sid=None):
     DATA.mkdir(parents=True, exist_ok=True)  # metrics: which slots needed correction, no values
     corrected = [s.letter for s in SLOTS if str(original.get(s.key)) != str(values.get(s.key))]
     with open(DATA / "metrics.jsonl", "a", encoding="utf-8") as f:
-        f.write(json.dumps(dict(t=int(time.time()), corrected=corrected)) + "\n")
+        f.write(json.dumps(dict(t=int(time.time()), corrected=corrected, **({"src": source} if source else {}))) + "\n")
     log.info("approved: %d fields, reviewer corrected %s", sum(not p.get("skip") for p in plan), ",".join(corrected) or "none")
     if CAPTURE_FAILURES and sid in RESULTS:
         try:
@@ -277,7 +307,7 @@ def _approve(values, original, sid=None):
 @app.post("/api/approve")
 def approve(body: dict):
     """Reviewer approved (possibly edited) values -> keystroke plan for the native helper."""
-    plan, corrected = _approve(body.get("values", {}), body.get("original", {}), body.get("id"))
+    plan, corrected = _approve(body.get("values", {}), body.get("original", {}), body.get("id"), body.get("source"))
     return dict(ok=True, corrected=corrected, plan=plan)
 
 
@@ -303,7 +333,7 @@ def transcribe(body: dict):
     if JOB["status"] == "running":
         raise HTTPException(409, "a transcription is already running")
     values, original = body.get("values", {}), body.get("original", {})
-    plan, corrected = _approve(values, original, body.get("id"))
+    plan, corrected = _approve(values, original, body.get("id"), body.get("source"))
     if all(p.get("skip") for p in plan):
         log.warning("transcribe refused: no values to type")
         raise HTTPException(400, "no values to type")
