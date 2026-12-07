@@ -16,7 +16,7 @@ import pytesseract
 from PIL import Image
 
 from .schema import MEASUREMENTS, SLOT_BY_KEY, SLOTS
-from .validate import validate
+from .validate import validate, verify
 
 _WIN_TESSERACT = (r"C:\Program Files\Tesseract-OCR\tesseract.exe", r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe")
 
@@ -241,7 +241,7 @@ def parse(lines):
 
 def _score(values, issues):
     errs = sum(1 for v in issues.values() for i in v if i["level"] == "error" and not i["msg"].startswith("not found"))
-    warns = sum(1 for v in issues.values() for i in v if i["level"] == "warn")
+    warns = sum(1 for v in issues.values() for i in v if i["level"] == "warn" and not i["msg"].startswith("sanity:"))
     return sum(v is not None for v in values.values()) - 2 * errs - warns
 
 
@@ -272,12 +272,12 @@ def finish(runs):
         for k in ("ac_pct", "efw_g", "efw_pct", "us_w", "us_d"):
             if values[k] is None and v2[k] is not None:
                 values[k] = v2[k]
-    issues = validate(values, repeats)
+    issues, verified = verify(values, repeats)
     for k, msg in notes.items():
         issues.setdefault(SLOT_BY_KEY[k].letter, []).append({"level": "warn", "msg": msg})
     low = sorted({s.letter for s in SLOTS for m in MEASUREMENTS
                   if s.key.startswith(m + "_") and conf.get(m, 100) < LOW_CONF})
-    return dict(values=values, repeats=repeats, issues=issues, low_conf=low, conf=conf, psm=psm,
+    return dict(values=values, repeats=repeats, issues=issues, verified=verified, low_conf=low, conf=conf, psm=psm,
                 lines=[l["text"] for l in lines])
 
 

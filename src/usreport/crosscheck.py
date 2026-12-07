@@ -5,7 +5,7 @@ was the more accurate engine in the bake-off (qa/accuracy-trend.md), so its valu
 Tesseract reads the page independently, both go through the same label-anchored parser and validator, and any
 field where the two read something different gets a review flag. Two different engines rarely make the same
 mistake, which is what keeps wrong-and-silent fields near zero. This module only ADDS flags; it never changes
-a value, and never fills a box from the other engine.
+a value, and never fills a box from the other engine. A field the engines disagree on loses any formula check mark.
 
     USREPORT_CROSSCHECK=0   Tesseract alone (faster, but silent errors become possible again)
 """
@@ -101,6 +101,7 @@ def flag_disagreements(first, second):
             continue
         msg = f"second OCR engine disagrees: it read {_show(b)}, the first read {_show(a)}"
         first["issues"].setdefault(s.letter, []).append({"level": "warn", "msg": msg})
+        first.get("verified", {}).pop(s.letter, None)  # two readers differ: no check mark, whatever the formula says
         flagged.append(s.letter)
     return flagged
 

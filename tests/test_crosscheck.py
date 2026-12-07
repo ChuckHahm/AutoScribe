@@ -23,6 +23,12 @@ def test_flags_only_fields_where_engines_differ():
     assert "A" not in first["issues"]  # agreeing field untouched; both-unread is not a disagreement
 
 
+def test_disagreement_removes_the_formula_check_mark():
+    first = dict(_result(efw_g=448, bpd_mm=45.0), verified={"U": "matches Hadlock EFW", "A": "matches Hadlock"})
+    crosscheck.flag_disagreements(first, _result(efw_g=445, bpd_mm=45.0))
+    assert first["verified"] == {"A": "matches Hadlock"}  # U: the engines differ; A: they agree, mark stays
+
+
 def test_one_engine_not_reading_a_field_is_flagged():
     first, second = _result(ac_d=None), _result(ac_d=2)
     assert crosscheck.flag_disagreements(first, second) == ["I"]
