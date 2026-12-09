@@ -1,6 +1,13 @@
 # Project tracker: dev / QA / bizdev in parallel
 
-Updated: 2026-11-18 (end of day). One row per milestone; each track has its own detail files.
+Updated: 2026-12-02 (after the Brian call; the milestone table itself was last edited 2026-11-18). One row per milestone; each track has its own detail files.
+
+## Status as of 2026-12-02
+- **Dev:** RapidOCR is the primary reader and Tesseract the independent check. Formula checks and check marks are shipped (31517e1). The `/notes` handwritten-notes tab and form removal are built through phase 2 (132927d). Next is phase 3, the digit reader. All accuracy numbers are still synthetic.
+- **Milestone 2 (supervised pilot):** not started. Gate is Chuck's fresh-clone install test. January start date still unconfirmed.
+- **Scope risk (Dec 2 call):** the reviewer's employer may have technicians enter the checklist directly. That could remove the need for `/notes` and shorten the project's life. Unclear whether the 23 GE fields are affected, and the change is tentative (not done for years, per Brian). Owner: Chuck asks Brian.
+- **Business:** Brian needs a year or more of value. Compensation is framed as mid five figures if value holds, lower if not. $5,000 (1099) for work to date is agreed and unpaid. Details in `bizdev/meetings/2026-12-02-brian-call.md` and `bizdev/decision-log.md`.
+- **Next actions:** Chuck asks Brian whether the change covers the GE fields and for any date. Brian sends the input/output example after his semester. Chuck sets up the shared Drive (check terms on any third-party contact lists first).
 
 | # | Milestone | Dev | QA | Bizdev | Gate to next |
 |---|-----------|-----|----|--------|--------------|
