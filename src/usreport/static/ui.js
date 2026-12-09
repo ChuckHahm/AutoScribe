@@ -21,9 +21,9 @@ function renderGrid(r) {
   cur = r;
   const tb = $('grid').tBodies[0]; tb.innerHTML = '';
   for (const s of r.slots) {
-    const iss = r.issues[s.letter] || [], lc = r.low_conf.includes(s.letter);
-    const lvl = iss.some(i => i.level == 'error') ? 'error' : (iss.length || lc ? 'warn' : '');
-    const msgs = iss.map(i => i.msg).concat(lc ? ['low OCR confidence'] : []);
+    const iss = r.issues[s.letter] || [], lc = r.low_conf.includes(s.letter), ver = (r.verified || {})[s.letter];
+    const lvl = iss.some(i => i.level == 'error') ? 'error' : (iss.length || lc ? 'warn' : (ver ? 'ok' : ''));
+    const msgs = (ver ? [`<span class="tick" title="${ver}">✓</span> ${ver}`] : []).concat(iss.map(i => i.msg), lc ? ['low OCR confidence'] : []);
     if (r.match && r.match[s.key] === false) msgs.push('(synthetic truth differs)');
     const tr = document.createElement('tr'); tr.className = lvl;
     tr.innerHTML = `<td class="l">${s.letter}</td><td>${s.label}</td><td><input class="v" data-k="${s.key}" value="${r.values[s.key] ?? ''}"></td><td class="msg">${msgs.join('; ')}</td>`;
@@ -31,16 +31,16 @@ function renderGrid(r) {
   }
   const img = $('img'); img.src = '/api/image/' + r.id; img.hidden = false;
   $('ok').disabled = false; $('plan').hidden = true;
-  const n = Object.keys(r.issues).length + r.low_conf.filter(l => !(l in r.issues)).length;
+  const n = Object.keys(r.issues).length + r.low_conf.filter(l => !(l in r.issues)).length, nv = Object.keys(r.verified || {}).length;
   const cc = r.crosscheck || { status: 'off' };
   const noCheck = cc.status === 'ok' ? '' : ' The second-engine cross-check did NOT run, so check every value against the image.';
-  const sm = $('summary'); if (sm) sm.textContent = (n ? `${n} field(s) need your attention (highlighted).` : cc.status === 'ok' ? 'Both OCR engines agree on every field. Still check against the image.' : 'No field was flagged.') + noCheck;
+  const sm = $('summary'); if (sm) sm.textContent = (nv ? `${nv} field(s) ✓ confirmed by formula. ` : '') + (n ? `${n} field(s) need your attention (highlighted).` : cc.status === 'ok' ? 'Both OCR engines agree on every field. Still check against the image.' : 'No field was flagged.') + noCheck;
 }
 
 async function approve() {
   const values = {};
   document.querySelectorAll('input.v').forEach(i => values[i.dataset.k] = i.value === '' ? null : Number(i.value));
-  const r = await call('/api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values, original: cur.values, id: cur.id }) });
+  const r = await call('/api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values, original: cur.values, id: cur.id, source: window.APP_SOURCE }) });
   $('plan').hidden = false;
   $('plan').textContent = `Approved. ${r.corrected.length} field(s) corrected by you: ${r.corrected.join(', ') || 'none'}\nRun type_into_epic.bat (or tools/keystroke_helper.py) to type these into Epic.\n\n` +
     r.plan.map(p => p.slot + ': ' + (p.skip ? '(skip)' : p.text)).join('\n');
@@ -58,7 +58,7 @@ async function transcribe(opts = {}) {
   const stat = t => { $('tstat').textContent = t };
   try {
     await call('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ values, original: cur.values, id: cur.id, flagged, countdown: opts.countdown ?? 5, dry_run: !!opts.dry_run }) });
+      body: JSON.stringify({ values, original: cur.values, id: cur.id, source: window.APP_SOURCE, flagged, countdown: opts.countdown ?? 5, dry_run: !!opts.dry_run }) });
     for (;;) {
       const j = await (await fetch('/api/transcribe/status')).json();
       stat(j.message);
