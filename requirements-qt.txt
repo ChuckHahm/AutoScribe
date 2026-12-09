@@ -1,0 +1,2 @@
+# Optional: native Qt front end (python run_qt.py)
+PySide6-Essentials>=6.7
