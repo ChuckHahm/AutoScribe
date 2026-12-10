@@ -27,7 +27,7 @@ A local, offline ultrasound report assistant. It OCRs a GE MFM anatomy-scan meas
 
 Install details are in `INSTALL.md`.
 
-Env vars: `USREPORT_CAPTURE_FAILURES=1` saves pages the reviewer corrected to `data/failures/` (PHI, off by default; see `failures.py`), `USREPORT_CROSSCHECK=0` runs Tesseract alone, no second engine (dev/speed only; silent errors become possible again), `USREPORT_DEV=0` hides `/dev`, `USREPORT_TYPING=dry`, `ADVANCE_KEY` (default `tab`; unverified, may be F2), `TESSERACT_CMD`, `DATA_DIR`, `USREPORT_BIND`.
+Env vars: `USREPORT_CAPTURE_FAILURES=1` saves pages the reviewer corrected to `data/failures/` (PHI, off by default; see `failures.py`), `USREPORT_CROSSCHECK=0` runs Tesseract alone, no second engine (dev/speed only; silent errors become possible again), `USREPORT_DEV=0` hides `/dev`, `USREPORT_INSIGHT=0` removes the clinical-insight panel, `USREPORT_TYPING=dry`, `ADVANCE_KEY` (default `tab`; unverified, may be F2), `TESSERACT_CMD`, `DATA_DIR`, `USREPORT_BIND`.
 
 ## Code map (`src/usreport/`)
 - `schema.py`: Epic slots A-W
@@ -36,6 +36,7 @@ Env vars: `USREPORT_CAPTURE_FAILURES=1` saves pages the reviewer corrected to `d
 - `hadlock.py`: formulas used to generate synthetic data and cross-check OCR
 - `synth.py`: synthetic GE-style pages and phone-photo degradation
 - `failures.py`: opt-in local store of misread pages for error analysis. `tools/ocr_engines.py`: other OCR engines for the bake-off, all feeding `extract.extract_lines`
+- `insight.py` + `knowledge.py` (demo branch `demo-clinical-insight` only, not the main product): advisory clinical-insight panel (rules over the reviewed values, criteria shown, next steps, local reference library; `/api/insight`). Never touches the typing path. References are `verified=False` until a clinician checks them
 - `capture.py`: screen capture. `epic.py`: Epic typing plan. `logs.py`: rotating JSONL logs
 - `server.py`: FastAPI app with the review UI (`/`), dev UI (`/dev`), `/epicsim` and `/api/plan`
 - `tools/keystroke_helper.py`: native typing helper (dry run by default)

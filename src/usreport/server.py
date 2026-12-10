@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 import pytesseract
 from PIL import Image
 
-from . import capture, crosscheck, epic, failures, logs, notes, version
+from . import capture, crosscheck, epic, failures, insight, logs, notes, version
 from .extract import compare, extract
 from .schema import SLOTS
 from .synth import make_sample
@@ -33,6 +33,7 @@ log = logs.log.getChild("server")
 DATA = Path(os.environ.get("DATA_DIR", Path(__file__).resolve().parents[2] / "data"))  # Docker sets /data
 HERE = Path(__file__).parent
 DEV_UI = os.environ.get("USREPORT_DEV", "1") != "0"  # set USREPORT_DEV=0 to hide the developer interface
+INSIGHT = os.environ.get("USREPORT_INSIGHT", "1") != "0"  # set USREPORT_INSIGHT=0 to remove the clinical-insight panel
 logs.setup(DATA)
 
 
@@ -195,7 +196,7 @@ def system():
         mons = []
     return dict(tesseract=dict(version=tver, cmd=pytesseract.pytesseract.tesseract_cmd), monitors=mons,
                 platform=platform.platform(), python=sys.version.split()[0], data_dir=str(DATA),
-                build=BUILD, advance_key=ADVANCE_KEY, bind=os.environ.get("USREPORT_BIND", "127.0.0.1"), dev_ui=DEV_UI)
+                build=BUILD, advance_key=ADVANCE_KEY, bind=os.environ.get("USREPORT_BIND", "127.0.0.1"), dev_ui=DEV_UI, insight=INSIGHT)
 
 
 @app.get("/api/metrics")
@@ -280,6 +281,20 @@ def benchmark(n: int = 20, photo: bool = True, unit: str = "mm", severity: float
     return dict(n=n, photo=photo, unit=unit, severity=severity, field_accuracy=round(sum(hits.values()) / total, 4),
                 reports_fully_correct=f"{full}/{n}", wrong_and_flagged=flagged_wrong,
                 wrong_and_silent=missed_wrong, per_slot={k: round(v / n, 2) for k, v in hits.items()})
+
+
+@app.post("/api/insight")
+def clinical_insight(body: dict):
+    """Decision support from the reviewed values: considerations, the criteria behind each, next steps, references.
+    Advisory only: nothing here touches the approval or typing path. Stateless; values are not stored, and the log
+    holds counts only."""
+    if not INSIGHT:
+        raise HTTPException(404)
+    values = {k: v for k, v in (body.get("values") or {}).items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    out = insight.analyze(values, body.get("context") or {}, [str(x) for x in body.get("flagged") or []][:30])
+    log.info("insight: %d finding(s), %d notable, %d check(s) skipped", len(out["findings"]),
+             sum(f["level"] == "notable" for f in out["findings"]), sum(c["status"] == "skipped" for c in out["checks"]))
+    return out
 
 
 def _approve(values, original, sid=None, source=None):

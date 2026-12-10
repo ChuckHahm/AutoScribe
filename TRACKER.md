@@ -41,3 +41,4 @@ Updated: 2026-12-02 (after the Brian call; the milestone table itself was last e
 - Oct 21 recording not transcribed. Owner: Chuck.
 - Deadline: stable build on the reviewer's Mac before the 3-day job in January; milestone 2 (supervised pilot) not yet started.
 - Open bizdev questions: exact January start date; EIN or SSN for the 1099; screenshots possible? advance key? pilot terms, HIPAA posture.
+- Dec 10: DEMO BRANCH `demo-clinical-insight` (not part of the main product; an "art of the possible" showcase for prospective customers). Clinical-insight panel added (`insight.py`, `knowledge.py`, `tests/test_insight.py`). Open before pilot use: a clinician must verify every reference and sign off the provisional thresholds (`DISCORD_DAYS`, `PCT_CONTRA`, FL/AC range); regulatory review of the feature; add to `qa/` clinical checklist.

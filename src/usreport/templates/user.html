@@ -18,8 +18,14 @@
  <div id="tstat" class="msg" style="font-size:14px"></div>
  <div class="msg" style="margin-top:6px">After you click, click the first field in the Epic template. The values are typed in; you review them in Epic before signing.</div>
  <pre id="plan" hidden></pre></section>
+<section class="card wide" id="insightCard" hidden><h2>Clinical insight <span class="pill">decision support</span></h2>
+ <div class="msg" id="insLimits"></div>
+ <div class="bar" style="margin:8px 0"><label class="msg">Clinical GA on scan date (optional; enables the dating check)
+  <input class="n" id="cgw" type="number" min="8" max="42" placeholder="wk"> w <input class="n" id="cgd" type="number" min="0" max="6" placeholder="d"> d</label></div>
+ <div id="insBody" class="msg">Capture a page to see considerations.</div></section>
 </main>
 <script src="/static/ui.js"></script>
+<script src="/static/insight.js"></script>
 <script>
 let sim = null;
 const openSim = () => {  // full-size so the text stays as legible as a real screenshot; on the other monitor if there is one
