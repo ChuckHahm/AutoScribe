@@ -10,6 +10,9 @@
  <div class="msg" style="margin-bottom:10px">Click, then bring the GE measurement page to the front. The screen is captured after 3 seconds.</div>
  <div class="bar" id="simbar" hidden><button onclick="openSim()">Open simulated ultrasound screen</button>
   <span class="msg">Demo/test: opens a window showing a synthetic GE page. Opens full-size (on your second monitor if you have one); pick that monitor in the dropdown, then Capture.</span></div>
+ <div id="demobar" hidden><h3 class="grp">Demo scenarios (synthetic, invented data)</h3>
+  <div class="bar"><select id="demosel"></select><button onclick="loadDemo()">Load scenario</button></div>
+  <div class="msg" id="demopitch"></div></div>
  <img id="img" alt="Captured screen" hidden></section>
 <section class="card"><h2>2. Review</h2><div id="summary" class="msg" style="margin-bottom:8px">Nothing captured yet.</div>
  <table id="grid"><thead><tr><th></th><th>Epic field</th><th>Value</th><th>Check</th></tr></thead><tbody></tbody></table>
@@ -35,6 +38,19 @@ const openSim = () => {  // full-size so the text stays as legible as a real scr
 function snap() {
   if (sim && !sim.closed) sim.focus();   // bring the simulated screen forward; real use: user shows the GE page
   post(`/api/capture?delay=3&monitor=${$('mon').value || 1}`, 'Switch to the GE page… capturing in 3 s').then(renderGrid);
+}
+fetch('/api/demo').then(r => r.ok ? r.json() : []).then(l => {
+  if (!l.length) return;
+  $('demosel').innerHTML = l.map(x => `<option value="${x.id}">${x.title}</option>`).join('');
+  $('demobar').hidden = false;
+}).catch(() => {});
+async function loadDemo() {
+  const r = await call('/api/demo/' + $('demosel').value, { method: 'POST' }, 'Rendering and reading the synthetic page…');
+  renderGrid(r);
+  const c = r.demo.context || {};
+  $('cgw').value = c.clinical_ga_w ?? ''; $('cgd').value = c.clinical_ga_d ?? '';
+  $('demopitch').textContent = r.demo.pitch;
+  window.refreshInsight();
 }
 call('/api/system').then(s => {
   if (s.dev_ui) { $('devlink').hidden = false; $('simbar').hidden = false }

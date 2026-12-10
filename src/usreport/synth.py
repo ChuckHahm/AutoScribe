@@ -29,12 +29,15 @@ ROWS = [  # key, on-screen label, number of repeat measurements
 DISTRACTORS = [("CM", 4.69), ("Vp", 5.93), ("NF", 5.65)]  # rows with no GA, as on the real page
 
 
-def generate_record(rng, unit="mm"):
-    """Return (truth, display). truth: slot values in mm/w/d/g/%; display: strings to render."""
-    true_days = rng.uniform(18 * 7, 23 * 7)
+def generate_record(rng, unit="mm", scenario=None):
+    """Return (truth, display). truth: slot values in mm/w/d/g/%; display: strings to render.
+    scenario (see demo.py): {"days": true age in days, "offsets": {row: days off the true age}, "pct": {row or "efw": percentile}}
+    replaces the random age, scatter and percentiles so a page shows one chosen clinical pattern."""
+    sc = scenario or {}
+    true_days = sc.get("days") or rng.uniform(18 * 7, 23 * 7)
     values, repeats, disp = {}, {}, {}
     for key, _, n_rep in ROWS:
-        weeks = (true_days + rng.gauss(0, 5)) / 7
+        weeks = (true_days + (sc.get("offsets", {}).get(key, 0) + rng.gauss(0, 1) if sc else rng.gauss(0, 5))) / 7
         mm = hadlock.invert(hadlock.GA_FUNCS[key], weeks, hi=40) * 10
         reps = [round(mm + rng.gauss(0, 0.4), 2) for _ in range(n_rep)]
         value = round(sum(reps) / len(reps), 2)
@@ -46,13 +49,14 @@ def generate_record(rng, unit="mm"):
             mm_val = value
         w, d = hadlock.weeks_to_wd(hadlock.GA_FUNCS[key](mm_val / 10))
         pct = round(rng.uniform(4, 96), 1)
+        pct = sc.get("pct", {}).get(key, pct)
         values.update({f"{key}_mm": mm_val, f"{key}_w": w, f"{key}_d": d})
         repeats[key] = [mm_val] + [r * (10 if unit == "cm" else 1) for r in reps]
         disp[key] = dict(value=value, reps=reps, pct=pct, ga=hadlock.fmt_wd(w, d))
         if key == "ac":
             values["ac_pct"] = pct
     efw = round(hadlock.efw_grams(*(values[f"{k}_mm"] / 10 for k in ("ac", "bpd", "fl", "hc"))))
-    values["efw_g"], values["efw_pct"] = efw, round(rng.uniform(4, 96), 1)
+    values["efw_g"], values["efw_pct"] = efw, sc.get("pct", {}).get("efw", round(rng.uniform(4, 96), 1))
     mean_days = sum(values[f"{k}_w"] * 7 + values[f"{k}_d"] for k in ("bpd", "hc", "ac", "fl")) / 4
     values["us_w"], values["us_d"] = hadlock.weeks_to_wd(mean_days / 7)
     disp["_efw"] = dict(g=efw, oz=round(efw / 28.35), sd=round(efw * 0.146), pct=values["efw_pct"],

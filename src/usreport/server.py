@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 import pytesseract
 from PIL import Image
 
-from . import capture, crosscheck, epic, failures, insight, logs, notes, version
+from . import capture, crosscheck, demo, epic, failures, insight, logs, notes, version
 from .extract import compare, extract
 from .schema import SLOTS
 from .synth import make_sample
@@ -281,6 +281,26 @@ def benchmark(n: int = 20, photo: bool = True, unit: str = "mm", severity: float
     return dict(n=n, photo=photo, unit=unit, severity=severity, field_accuracy=round(sum(hits.values()) / total, 4),
                 reports_fully_correct=f"{full}/{n}", wrong_and_flagged=flagged_wrong,
                 wrong_and_silent=missed_wrong, per_slot={k: round(v / n, 2) for k, v in hits.items()})
+
+
+@app.get("/api/demo")
+def demo_list():
+    """Demo branch: named synthetic scenarios for showing the clinical-insight panel."""
+    if not INSIGHT:
+        raise HTTPException(404)
+    return demo.listing()
+
+
+@app.post("/api/demo/{scenario_id}")
+def demo_scenario(scenario_id: str, unit: str = "mm"):
+    """Render a synthetic page for one scenario and run it through the normal extraction pipeline."""
+    if not INSIGHT:
+        raise HTTPException(404)
+    if scenario_id not in demo.SCENARIOS or unit not in ("mm", "cm"):
+        raise HTTPException(400, "unknown scenario")
+    img, truth, meta = demo.make(scenario_id, unit)
+    log.info("demo scenario %s loaded", scenario_id)
+    return dict(_result(_remember(img), img, truth), demo=meta)
 
 
 @app.post("/api/insight")

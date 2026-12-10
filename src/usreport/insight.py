@@ -81,6 +81,8 @@ def analyze(values, context=None, flagged=()):
     v = {k: values.get(k) for k in SLOT_BY_KEY}
     issues, _ = verify(v)
     suspect = set(flagged) | {l for l, i in issues.items() if any(x["level"] in ("error", "warn") for x in i)}
+    # a field whose only flag is a "sanity:" note (an unusual value, not a misread) is soft: confirm it, not distrust it
+    soft = {l for l in suspect if l in issues and all(x["msg"].startswith("sanity:") for x in issues[l])}
 
     age = {m: (v[f"{m}_w"] * 7 + v[f"{m}_d"]) if v.get(f"{m}_w") is not None and v.get(f"{m}_d") is not None else None
            for m in ROWS}
@@ -159,15 +161,18 @@ def analyze(values, context=None, flagged=()):
         else:
             r.check("growth", "Growth percentiles (EFW, AC)", "clear", "within 10th-90th percentile")
 
-    # percentile vs weight-for-age contradiction: the percentile depends on the GA typed into the ultrasound machine
-    if efw is not None and efw_pct is not None and aua is not None:
-        ratio = efw / math.exp(0.578 + 0.332 * aua / 7 - 0.00354 * (aua / 7) ** 2)
+    # percentile vs weight-for-age contradiction: GE's percentile is measured against the GA entered on the machine (clinical
+    # dating), so use the clinical GA you typed in when there is one, else the ultrasound age.
+    basis_days = clin if clin is not None else aua
+    if efw is not None and efw_pct is not None and basis_days is not None:
+        ratio = efw / math.exp(0.578 + 0.332 * basis_days / 7 - 0.00354 * (basis_days / 7) ** 2)
         if (efw_pct < 10 and ratio > PCT_CONTRA) or (efw_pct > 90 and ratio < 2 - PCT_CONTRA):
-            r.finding("pct_basis", "EFW percentile does not fit the weight for the ultrasound age", "consider",
-                      "The printed percentile is measured against the gestational age entered on the machine (clinical dating), "
-                      "which is not on this page. The weight is typical or the wrong side of typical for the ultrasound age, "
-                      "so the percentile implies a different dating.",
-                      [_crit(f"EFW percentile {efw_pct:g} but weight is {ratio:.2f}x the Hadlock median for AUA", True)],
+            which = "clinical GA you entered" if clin is not None else "ultrasound age"
+            r.finding("pct_basis", f"EFW percentile does not fit the weight for the {which}", "consider",
+                      "The printed percentile is measured against the gestational age entered on the machine, which is not on "
+                      "this page. The weight is typical, or on the wrong side of typical, for the " + which + ", so the percentile "
+                      "implies a different dating.",
+                      [_crit(f"EFW percentile {efw_pct:g} but weight is {ratio:.2f}x the Hadlock median for the {which}", True)],
                       ["Check the GA that was entered on the ultrasound machine against the clinical dating",
                        "Re-read the percentile field against the image"],
                       ["hadlock1991"], ["efw_pct", "efw_g", "us_w", "us_d"])
@@ -297,9 +302,11 @@ def analyze(values, context=None, flagged=()):
 
     # ---- caveats on weak inputs ------------------------------------------------------------------------------------------
     for f in r.findings:
-        weak = _letters(k for k in f["uses"] if SLOT_BY_KEY[k].letter in suspect)
+        weak = _letters(k for k in f["uses"] if SLOT_BY_KEY[k].letter in suspect - soft)
+        mild = _letters(k for k in f["uses"] if SLOT_BY_KEY[k].letter in soft)
         f["caveat"] = (f"Built on field(s) {', '.join(weak)} that still carry a flag. Resolve the flag before relying on this."
-                       if weak else "")
+                       if weak else f"Field(s) {', '.join(mild)} are unusual values, not misreads: confirm them against the image."
+                       if mild else "")
         f.pop("uses")
         f["refs"] = [dict(id=i, cite=knowledge.REFERENCES[i]["cite"], claim=knowledge.REFERENCES[i]["claim"],
                           verified=knowledge.REFERENCES[i]["verified"], url=knowledge.pubmed_url(i)) for i in f["refs"]]
